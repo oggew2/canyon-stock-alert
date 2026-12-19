@@ -3,7 +3,7 @@ name: Canyon stock alert
 on:
   schedule:
     # GitHub's minimum supported schedule interval is 5 minutes.
-    - cron: "*/6 * * * *"
+    - cron: "3-59/6 * * * *"
   workflow_dispatch:
     inputs:
       send_test:
