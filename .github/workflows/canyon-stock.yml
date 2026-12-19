@@ -1,13 +1,15 @@
 name: Canyon stock alert
 
 on:
-  schedule:
-    # GitHub's minimum supported schedule interval is 5 minutes.
-    - cron: "3-59/6 * * * *"
   workflow_dispatch:
     inputs:
       send_test:
         description: "Send a Telegram test message before checking stock"
+        required: false
+        default: false
+        type: boolean
+      heartbeat:
+        description: "Send daily heartbeat only"
         required: false
         default: false
         type: boolean
@@ -23,11 +25,12 @@ jobs:
   check-stock:
     runs-on: ubuntu-latest
     timeout-minutes: 5
+
     steps:
       - name: Check out repository
         uses: actions/checkout@v4
         with:
-          ref: ${{ github.ref }}
+          ref: master
 
       - name: Set up pnpm
         uses: pnpm/action-setup@v4
@@ -47,14 +50,12 @@ jobs:
         run: pnpm test
 
       - name: Send Telegram test message
-        if: ${{ github.event_name == 'workflow_dispatch' && inputs.send_test }}
+        if: ${{ inputs.send_test }}
         env:
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
         run: |
           set -euo pipefail
-          test -n "$TELEGRAM_TOKEN"
-          test -n "$TELEGRAM_CHAT_ID"
           curl --fail --silent --show-error \
             --request POST \
             --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
@@ -62,12 +63,13 @@ jobs:
             "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
             | grep -q '"ok":true'
 
-      - name: Check Canyon stock
+      - name: Check Canyon stock or send heartbeat
         env:
           BIKE_SIZE: ${{ vars.BIKE_SIZE }}
           BIKE_URLS: ${{ vars.BIKE_URLS }}
           TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
           TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+          HEARTBEAT_ONLY: ${{ inputs.heartbeat }}
         run: pnpm exec ts-node check-once.ts
 
       - name: Save stock state
