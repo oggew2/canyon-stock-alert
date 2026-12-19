@@ -1,0 +1,84 @@
+name: Canyon stock alert
+
+on:
+  schedule:
+    # GitHub's minimum supported schedule interval is 5 minutes.
+    - cron: "*/6 * * * *"
+  workflow_dispatch:
+    inputs:
+      send_test:
+        description: "Send a Telegram test message before checking stock"
+        required: false
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+concurrency:
+  group: canyon-stock-alert
+  cancel-in-progress: false
+
+jobs:
+  check-stock:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: ${{ github.ref }}
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 24.15
+          cache: pnpm
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Run upstream parser tests
+        run: pnpm test
+
+      - name: Send Telegram test message
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.send_test }}
+        env:
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: |
+          set -euo pipefail
+          test -n "$TELEGRAM_TOKEN"
+          test -n "$TELEGRAM_CHAT_ID"
+          curl --fail --silent --show-error \
+            --request POST \
+            --data-urlencode "chat_id=$TELEGRAM_CHAT_ID" \
+            --data-urlencode "text=✅ Canyon stock alert: Telegram connection test successful." \
+            "https://api.telegram.org/bot${TELEGRAM_TOKEN}/sendMessage" \
+            | grep -q '"ok":true'
+
+      - name: Check Canyon stock
+        env:
+          BIKE_SIZE: ${{ vars.BIKE_SIZE }}
+          BIKE_URLS: ${{ vars.BIKE_URLS }}
+          TELEGRAM_TOKEN: ${{ secrets.TELEGRAM_TOKEN }}
+          TELEGRAM_CHAT_ID: ${{ secrets.TELEGRAM_CHAT_ID }}
+        run: pnpm exec ts-node check-once.ts
+
+      - name: Save stock state
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .github/stock-state.json
+          if ! git diff --cached --quiet; then
+            git commit -m "Update Canyon stock state [skip ci]"
+            git push
+          else
+            echo "Stock state unchanged."
+          fi
