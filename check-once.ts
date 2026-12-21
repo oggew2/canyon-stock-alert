@@ -99,9 +99,15 @@ async function main(): Promise<void> {
             `Status: ${status}\n` +
             `Successful checks since last report: ${state.checksSinceHeartbeat}\n` +
             `Last successful check: ${lastCheck}\n` +
-            `Product: Aeroad CF SLX 7 Di2\n` +
-            `Size: ${required('BIKE_SIZE')}\n` +
-            `Availability: ${Object.values(state.availability).some(Boolean) ? 'IN STOCK' : 'Not available'}\n\n` +
+            `Bikes monitored:\n` +
+            Object.entries(state.availability).map(([url, available]) => {
+                const bikeName = url.includes('/4530.html')
+                    ? 'Aeroad CF SLX 7 AXS'
+                    : 'Aeroad CF SLX 7 Di2';
+
+                return `${bikeName}: ${available ? '🟢 IN STOCK' : '🔴 Not available'}`;
+            }).join('\n') +
+            `\nSize: ${required('BIKE_SIZE')}\n\n` +
             `Report time: ${taiwanTime()} (Taiwan)`;
 
         await sendTelegram(message);
