@@ -164,9 +164,17 @@ async function main(): Promise<void> {
         );
 
         if (available && !wasAvailable) {
-            await sendTelegram(
-                `🚨 Canyon stock alert!\nSize ${size} is now available:\n${url}`
-            );
+    const bikeName = url.includes('/4530.html')
+        ? 'Aeroad CF SLX 7 AXS'
+        : 'Aeroad CF SLX 7 Di2';
+
+    await sendTelegram(
+        `🚨 CANYON STOCK ALERT!\n\n` +
+        `Bike: ${bikeName}\n` +
+        `Colour: Metallic Acid\n` +
+        `Size: ${size}\n\n` +
+        `Available now:\n${url}`
+    );
             console.log(`Telegram alert sent for ${url}`);
         }
 
